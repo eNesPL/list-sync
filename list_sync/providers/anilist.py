@@ -395,7 +395,7 @@ def fetch_anilist_list(list_id: str) -> List[Dict[str, Any]]:
             "media_type": "tv",
             "tmdb_id": tmdb_id,
             "imdb_id": imdb_id,
-            "season": season_number,  # Store detected seasons for Overseerr
+            "season_number": season_number,  # Store detected seasons for Overseerr (correct field name)
             # Keep AniList metadata for reference
             "anilist_id": media.get("anilist_id"),
             "mal_id": media.get("mal_id"),
