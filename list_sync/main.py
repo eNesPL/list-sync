@@ -372,9 +372,46 @@ def process_media_item(item: Dict[str, Any], overseerr_client: OverseerrClient, 
                     save_sync_result(title, media_type, imdb_id, overseerr_id, "request_failed", year, tmdb_id)
                     return {"title": title, "status": "request_failed", "year": year, "media_type": media_type}
         else:
-            logging.error(f"❌ ERROR: Could not find match using any method")
-            save_sync_result(title, media_type, imdb_id, None, "not_found", year, tmdb_id)
-            return {"title": title, "status": "not_found", "year": year, "media_type": media_type}
+            # If we couldn't find a match but have a season number, try to find the base series
+            if season_number is not None:
+                # Extract base title by removing season information
+                base_title = re.sub(r'\s*(?:season|s|part|cour|arc|chapter)\s*[0-9ivxlcdm]+\b', '', title, flags=re.IGNORECASE).strip()
+                base_title = re.sub(r'[\s\-–—:]+$', '', base_title)  # Clean up trailing characters
+                
+                logging.info(f"🔍 Could not find '{title}', attempting to find base series '{base_title}' for Season {season_number}")
+                
+                # Try to find the base series
+                base_search_result = overseerr_client.search_media(base_title, media_type, year)
+                
+                if base_search_result:
+                    base_overseerr_id = base_search_result["id"]
+                    logging.info(f"✅ Found base series '{base_title}' - attempting to request Season {season_number}")
+                    
+                    # Check if we should skip this item based on last sync time
+                    if not should_sync_item(base_overseerr_id):
+                        logging.info(f"⏭️  SKIP: Recently synced (within skip window)")
+                        save_sync_result(base_title, media_type, imdb_id, base_overseerr_id, "skipped", year, tmdb_id)
+                        return {"title": base_title, "status": "skipped", "year": year, "media_type": media_type}
+                    
+                    # Request the specific season
+                    request_status = overseerr_client.request_specific_season(base_overseerr_id, season_number, is_4k)
+                    
+                    if request_status == "success":
+                        logging.info(f"✅ SUCCESS: Requested Season {season_number} of '{base_title}'")
+                        save_sync_result(base_title, media_type, imdb_id, base_overseerr_id, "requested", year, tmdb_id)
+                        return {"title": base_title, "status": "requested", "year": year, "media_type": media_type}
+                    else:
+                        logging.error(f"❌ ERROR: Failed to request Season {season_number} of '{base_title}'")
+                        save_sync_result(base_title, media_type, imdb_id, base_overseerr_id, "request_failed", year, tmdb_id)
+                        return {"title": base_title, "status": "request_failed", "year": year, "media_type": media_type}
+                else:
+                    logging.error(f"❌ ERROR: Could not find base series '{base_title}' for Season {season_number}")
+                    save_sync_result(title, media_type, imdb_id, None, "not_found", year, tmdb_id)
+                    return {"title": title, "status": "not_found", "year": year, "media_type": media_type}
+            else:
+                logging.error(f"❌ ERROR: Could not find match using any method")
+                save_sync_result(title, media_type, imdb_id, None, "not_found", year, tmdb_id)
+                return {"title": title, "status": "not_found", "year": year, "media_type": media_type}
     except Exception as e:
         logging.error(f"❌ ERROR: Exception during processing: {str(e)}")
         logging.debug(f"Exception details:", exc_info=True)
