@@ -296,26 +296,66 @@ def fetch_anilist_list(list_id: str) -> List[Dict[str, Any]]:
         title = media["title"]
         year = media.get("year")
         
-        # Try to resolve TMDB ID via Trakt API
-        # Try English title first, then Romaji if English fails
+        # Detect season in title (e.g. "Attack on Titan Season 4", "Demon Slayer S3")
+        season_search = re.search(r'(?:season|s)\s*(\d+)', title, flags=re.IGNORECASE)
+        base_title = None
+        season_number = None
+        
+        if season_search:
+            season_number = int(season_search.group(1))
+            base_title = re.sub(r'\s*(?:season|s)\s*\d+', '', title, flags=re.IGNORECASE).strip()
+            logging.debug(f"  🔍 Detected season {season_number} in title: '{title}' → '{base_title}'")
+        
         tmdb_id = None
         imdb_id = None
         
-        # Attempt 1: English title
-        if media.get("title_english"):
-            trakt_result = search_trakt_by_title(media["title_english"], year, "tv")
-            if trakt_result and trakt_result.get("tmdb_id"):
-                tmdb_id = trakt_result["tmdb_id"]
-                imdb_id = trakt_result.get("imdb_id")
-                logging.debug(f"  ✓ Resolved via English title: {title} -> TMDB {tmdb_id}")
+        def try_trakt_search(search_title: str, search_year: Optional[int]):
+            """Helper to search Trakt and validate seasons"""
+            result = search_trakt_by_title(search_title, search_year, "tv")
+            if not result or not result.get("tmdb_id"):
+                return None
+                
+            # Validate season exists if we detected a season number
+            if season_number:
+                if 'seasons' not in result or season_number not in result['seasons']:
+                    logging.debug(f"  ❌ Found base series but missing season {season_number}")
+                    return None
+                    
+                logging.debug(f"  ✓ Validated season {season_number} exists")
+                
+            return result
         
-        # Attempt 2: Romaji title (if English failed)
-        if not tmdb_id and media.get("title_romaji") and media["title_romaji"] != media.get("title_english"):
-            trakt_result = search_trakt_by_title(media["title_romaji"], year, "tv")
-            if trakt_result and trakt_result.get("tmdb_id"):
+        # Try with English title
+        if media.get("title_english"):
+            # First attempt: original title with season (if present)
+            eng_title = media["title_english"]
+            trakt_result = try_trakt_search(eng_title, year)
+            
+            # Second attempt: try base title if we detected a seasonal pattern
+            if not trakt_result and base_title:
+                base_eng_title = re.sub(r'\s*(?:season|s)\s*\d+', '', eng_title, flags=re.IGNORECASE).strip()
+                if base_eng_title != eng_title:
+                    trakt_result = try_trakt_search(base_eng_title, year)
+            
+            if trakt_result:
                 tmdb_id = trakt_result["tmdb_id"]
                 imdb_id = trakt_result.get("imdb_id")
-                logging.debug(f"  ✓ Resolved via Romaji title: {title} -> TMDB {tmdb_id}")
+                logging.debug(f"  ✓ Resolved via English title: {title} → TMDB {tmdb_id}")
+        
+        # Try with Romaji title if needed
+        if not tmdb_id and media.get("title_romaji") and media["title_romaji"] != media.get("title_english"):
+            romaji_title = media["title_romaji"]
+            trakt_result = try_trakt_search(romaji_title, year)
+            
+            if not trakt_result and base_title:
+                base_romaji_title = re.sub(r'\s*(?:season|s)\s*\d+', '', romaji_title, flags=re.IGNORECASE).strip()
+                if base_romaji_title != romaji_title:
+                    trakt_result = try_trakt_search(base_romaji_title, year)
+            
+            if trakt_result:
+                tmdb_id = trakt_result["tmdb_id"]
+                imdb_id = trakt_result.get("imdb_id")
+                logging.debug(f"  ✓ Resolved via Romaji title: {title} → TMDB {tmdb_id}")
         
         # Add to results
         media_items.append({
