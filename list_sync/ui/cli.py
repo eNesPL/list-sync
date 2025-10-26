@@ -102,6 +102,7 @@ def add_list_to_sync():
     print(color_gradient("   • Steven Lu: stevenlu or https://movies.stevenlu.com", "#ffaa00", "#ff5500"))
     print(color_gradient("   • TMDB: 123456 or https://themoviedb.org/list/123456", "#ffaa00", "#ff5500"))
     print(color_gradient("   • Simkl: 123456 or https://simkl.com/5/list/123456", "#ffaa00", "#ff5500"))
+    print(color_gradient("   • AniList: username/animelist or https://anilist.co/user/username/animelist", "#ffaa00", "#ff5500"))
     
     list_ids = custom_input(color_gradient("\n🎬  Enter List ID(s) or URL(s) (comma-separated for multiple): ", "#ffaa00", "#ff5500"))
     list_ids = [id.strip() for id in list_ids.split(',')]
@@ -150,8 +151,10 @@ def add_list_to_sync():
                     list_type = "tmdb"
                 elif 'simkl.com' in list_id and '/list/' in list_id:
                     list_type = "simkl"
+                elif 'anilist.co' in list_id and '/animelist/' in list_id:
+                    list_type = "anilist"
                 else:
-                    print(color_gradient(f"\n❌  Invalid URL format for '{list_id}'. Must be IMDb, Trakt, Letterboxd, MDBList, Steven Lu, TMDB, or Simkl URL.", "#ff0000", "#aa0000"))
+                    print(color_gradient(f"\n❌  Invalid URL format for '{list_id}'. Must be IMDb, Trakt, Letterboxd, MDBList, Steven Lu, TMDB, Simkl, or AniList URL.", "#ff0000", "#aa0000"))
                     continue
             elif list_id in ['top', 'boxoffice', 'moviemeter', 'tvmeter']:
                 list_type = "imdb"
@@ -186,6 +189,9 @@ def add_list_to_sync():
             elif list_id.lower() in ['stevenlu', 'steven', 'steven-lu', 'stevenlu-movies', 'stevenlumovies']:
                 list_type = "stevenlu"
                 list_id = "stevenlu"  # Standardize the ID
+            elif list_id.count('/') == 1 and not list_id.startswith(('ls', 'ur', 'http')):
+                # AniList username/list format (e.g. myusername/animelist)
+                list_type = "anilist"
             else:
                 print(color_gradient(f"\n❌  Invalid list ID format for '{list_id}'.", "#ff0000", "#aa0000"))
                 continue
