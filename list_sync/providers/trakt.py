@@ -124,6 +124,10 @@ def extract_media_from_list_item(item: Dict[str, Any]) -> Optional[Dict[str, Any
             season_data = item.get('season', {})
             show_data = item.get('show', {})
             
+            # First try anime format where show might be under 'anime' key
+            if not show_data:
+                show_data = item.get('anime', {})
+            
             if not show_data:
                 logging.warning(f"No show data found in season item: {item}")
                 return None

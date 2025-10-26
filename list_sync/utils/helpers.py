@@ -68,10 +68,14 @@ def normalize_title(title: str) -> str:
     Returns:
         str: The normalized title
     """
-    # Remove special characters, keeping only alphanumeric and spaces
-    normalized = re.sub(r'[^a-zA-Z0-9\s]', '', title)
+    # Keep apostrophes and hyphens which are common in anime titles
+    normalized = re.sub(r'[^a-zA-Z0-9\s\'\-]', '', title)
+    # Remove ordinal indicators from numbers that might confuse matching (e.g. 2nd, 3rd)
+    normalized = re.sub(r'(\d)(st|nd|rd|th)\b', r'\1', normalized, flags=re.IGNORECASE)
     # Convert to lowercase and remove extra spaces
     normalized = ' '.join(normalized.lower().split())
+    # Remove common anime title suffixes
+    normalized = re.sub(r'\s+(tv|ova|ona|special|season|series|movie)\b', '', normalized)
     return normalized
 
 

@@ -297,14 +297,32 @@ def fetch_anilist_list(list_id: str) -> List[Dict[str, Any]]:
         year = media.get("year")
         
         # Detect season/part in title (e.g. "Attack on Titan Season 4", "Demon Slayer S3", "Dr. STONE Part 2")
-        season_search = re.search(r'\b(?:season|s|part|cour|arc)\s*(\d+)\b', title, flags=re.IGNORECASE)
+        # Enhanced season pattern matching with support for Roman numerals and various formats
+        season_search = re.search(
+            r'\b(?:season|s|part|cour|arc|chapter)\s*([0-9ivxlcdm]+)\b', 
+            title, 
+            flags=re.IGNORECASE
+        )
         base_title = None
         season_number = None
         
         if season_search:
-            season_number = int(season_search.group(1))
+            try:
+                # Handle Roman numerals (basic conversion)
+                roman_num = season_search.group(1).lower()
+                if roman_num in ['i','ii','iii','iv','v','vi','vii','viii','ix','x']:
+                    season_number = ['i','ii','iii','iv','v','vi','vii','viii','ix','x'].index(roman_num) + 1
+                else:
+                    season_number = int(season_search.group(1))
+            except ValueError:
+                season_number = None
+            
             # Split title on season pattern and take the first part
-            title_parts = re.split(r'\b(?:season|s|part|cour|arc)\s*\d+\b', title, flags=re.IGNORECASE)
+            title_parts = re.split(
+                r'\b(?:season|s|part|cour|arc|chapter)\s*[0-9ivxlcdm]+\b', 
+                title, 
+                flags=re.IGNORECASE
+            )
             base_title = title_parts[0].strip()
             # Clean up any trailing non-word characters
             base_title = re.sub(r'[\s\-–—:]+$', '', base_title)
