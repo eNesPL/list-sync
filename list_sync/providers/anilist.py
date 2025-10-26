@@ -55,7 +55,15 @@ def parse_anilist_url(list_id: str) -> Dict[str, str]:
         
         # Normalize status (capitalize first letter)
         if status:
-            status = status.upper() if status.upper() in ['PLANNING', 'WATCHING', 'COMPLETED', 'PAUSED', 'DROPPED'] else status.capitalize()
+            key = status.strip().lower()
+            if key in ("watching", "current"):
+                status = "CURRENT"
+            else:
+                # Normalize status: use uppercase for known enums, otherwise capitalize for custom list names
+                if status.upper() in ['PLANNING', 'COMPLETED', 'PAUSED', 'DROPPED', 'CURRENT']:
+                    status = status.upper()
+                else:
+                    status = status.capitalize()
         
         return {"username": username, "status": status}
     
