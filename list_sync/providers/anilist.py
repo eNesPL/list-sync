@@ -297,16 +297,17 @@ def fetch_anilist_list(list_id: str) -> List[Dict[str, Any]]:
         year = media.get("year")
         
         # Detect season/part in title (e.g. "Attack on Titan Season 4", "Demon Slayer S3", "Dr. STONE Part 2")
-        season_search = re.search(r'(?:season|s|part)\s*(\d+)(?:[^0-9]|$)', title, flags=re.IGNORECASE)
+        season_search = re.search(r'\b(?:season|s|part|cour|arc)\s*(\d+)\b', title, flags=re.IGNORECASE)
         base_title = None
         season_number = None
         
         if season_search:
             season_number = int(season_search.group(1))
-            # Remove season/part indicator while preserving other numbers
-            base_title = re.sub(r'\s*(?:season|s|part)\s*\d+(\W|$)', '', title, flags=re.IGNORECASE).strip()
-            # Clean up any leftover " - " or parentheses
-            base_title = re.sub(r'^\s*[-–—]+\s*|\([^)]*\)|\s+$', '', base_title)
+            # Split title on season pattern and take the first part
+            title_parts = re.split(r'\b(?:season|s|part|cour|arc)\s*\d+\b', title, flags=re.IGNORECASE)
+            base_title = title_parts[0].strip()
+            # Clean up any trailing non-word characters
+            base_title = re.sub(r'[\s\-–—:]+$', '', base_title)
             logging.debug(f"  🔍 Detected season/part {season_number} in title: '{title}' → '{base_title}'")
         
         tmdb_id = None
@@ -376,6 +377,7 @@ def fetch_anilist_list(list_id: str) -> List[Dict[str, Any]]:
             "media_type": "tv",
             "tmdb_id": tmdb_id,
             "imdb_id": imdb_id,
+            "season": season_number,  # Store detected seasons for Overseerr
             # Keep AniList metadata for reference
             "anilist_id": media.get("anilist_id"),
             "mal_id": media.get("mal_id"),
