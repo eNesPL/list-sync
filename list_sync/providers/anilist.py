@@ -296,15 +296,18 @@ def fetch_anilist_list(list_id: str) -> List[Dict[str, Any]]:
         title = media["title"]
         year = media.get("year")
         
-        # Detect season in title (e.g. "Attack on Titan Season 4", "Demon Slayer S3")
-        season_search = re.search(r'(?:season|s)\s*(\d+)', title, flags=re.IGNORECASE)
+        # Detect season/part in title (e.g. "Attack on Titan Season 4", "Demon Slayer S3", "Dr. STONE Part 2")
+        season_search = re.search(r'(?:season|s|part)\s*(\d+)(?:[^0-9]|$)', title, flags=re.IGNORECASE)
         base_title = None
         season_number = None
         
         if season_search:
             season_number = int(season_search.group(1))
-            base_title = re.sub(r'\s*(?:season|s)\s*\d+', '', title, flags=re.IGNORECASE).strip()
-            logging.debug(f"  🔍 Detected season {season_number} in title: '{title}' → '{base_title}'")
+            # Remove season/part indicator while preserving other numbers
+            base_title = re.sub(r'\s*(?:season|s|part)\s*\d+(\W|$)', '', title, flags=re.IGNORECASE).strip()
+            # Clean up any leftover " - " or parentheses
+            base_title = re.sub(r'^\s*[-–—]+\s*|\([^)]*\)|\s+$', '', base_title)
+            logging.debug(f"  🔍 Detected season/part {season_number} in title: '{title}' → '{base_title}'")
         
         tmdb_id = None
         imdb_id = None
@@ -317,11 +320,17 @@ def fetch_anilist_list(list_id: str) -> List[Dict[str, Any]]:
                 
             # Validate season exists if we detected a season number
             if season_number:
-                if 'seasons' not in result or season_number not in result['seasons']:
-                    logging.debug(f"  ❌ Found base series but missing season {season_number}")
+                if 'seasons' not in result:
+                    logging.debug(f"  ❌ Found base series but no seasons data")
+                    return None
+
+                available_seasons = result['seasons']
+                # Also consider "parts" when validating season numbers
+                if season_number not in available_seasons:
+                    logging.debug(f"  ❌ Found base series but missing season {season_number} (available: {sorted(available_seasons)})")
                     return None
                     
-                logging.debug(f"  ✓ Validated season {season_number} exists")
+                logging.debug(f"  ✓ Validated season {season_number} exists in series (seasons: {sorted(available_seasons)})")
                 
             return result
         
@@ -345,11 +354,14 @@ def fetch_anilist_list(list_id: str) -> List[Dict[str, Any]]:
         # Try with Romaji title if needed
         if not tmdb_id and media.get("title_romaji") and media["title_romaji"] != media.get("title_english"):
             romaji_title = media["title_romaji"]
+            logging.debug(f"  🔎 Trying Romaji title: {romaji_title}")
             trakt_result = try_trakt_search(romaji_title, year)
             
             if not trakt_result and base_title:
-                base_romaji_title = re.sub(r'\s*(?:season|s)\s*\d+', '', romaji_title, flags=re.IGNORECASE).strip()
+                base_romaji_title = re.sub(r'\s*(?:season|s|part)\s*\d+(\W|$)', '', romaji_title, flags=re.IGNORECASE).strip()
+                base_romaji_title = re.sub(r'^\s*[-–—]+\s*|\([^)]*\)|\s+$', '', base_romaji_title)
                 if base_romaji_title != romaji_title:
+                    logging.debug(f"  🔁 Falling back to base Romaji title: {base_romaji_title}")
                     trakt_result = try_trakt_search(base_romaji_title, year)
             
             if trakt_result:
